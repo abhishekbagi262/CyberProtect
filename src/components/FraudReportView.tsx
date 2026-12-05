@@ -254,7 +254,7 @@ export function FraudReportView({
             }`}
           >
             {result.mode === "ai"
-              ? `Gemini AI (${result.model_used ?? "gemini-2.5-flash"})`
+              ? `Gemini AI (${result.model_used ?? "gemini-3.5-flash-lite"})`
               : "Limited Local Mode (Not AI)"}
           </span>
           <span className="hidden sm:inline">

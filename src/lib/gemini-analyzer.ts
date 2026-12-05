@@ -258,7 +258,7 @@ export async function analyzeWithGemini(params: {
   const configuredModel = process.env.GEMINI_MODEL?.trim();
   const modelCandidates = configuredModel
     ? [configuredModel]
-    : ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+    : ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
   const ai = new GoogleGenAI({ apiKey });
 
   const channelLabelMap: Record<InputChannel, string> = {

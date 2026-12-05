@@ -20,7 +20,7 @@ Instead of acting as a generic chatbot or static blog, CyberProtect inspects use
    - **Screenshot Scanner (OCR):** Browser-side OCR (`tesseract.js`) extracts text from PNG/JPG/WebP screenshots locally on the user's device, allows reviewing and editing extracted text, handles poor-quality or empty OCR gracefully, and does not upload or retain screenshot images on the server.
    - **Call Transcript Checker:** Analyzes transcripts of suspicious phone or video calls for digital arrest coercion, police/CBI/customs impersonation, secrecy demands, and UPI/screen-sharing pressure.
 
-2. **Context-Aware Gemini AI Analysis (`gemini-2.5-flash`)**
+2. **Context-Aware Gemini AI Analysis (`gemini-3.5-flash-lite`)**
    - Uses the official `@google/genai` SDK on the server with structured JSON output (`responseSchema`) validated by **Zod**.
    - Evaluates context and intent rather than blindly flagging words like `"bank"`, `"OTP"`, or `"payment"`, allowing legitimate alerts to score low risk.
    - Defends against prompt injection by isolating untrusted user submissions inside explicit delimiters and verifying quoted evidence against the original input.
@@ -50,7 +50,7 @@ Browser (Next.js App Router + React + Tailwind)
 
 - **Framework:** Next.js 16 (App Router, TypeScript)
 - **UI & Styling:** React 19, Tailwind CSS v4, Lucide Icons
-- **AI Engine:** Google Gemini API via `@google/genai` (`gemini-2.5-flash` structured JSON output)
+- **AI Engine:** Google Gemini API via `@google/genai` (`gemini-3.5-flash-lite` structured JSON output, with fallback support)
 - **Schema Validation:** Zod
 - **Browser OCR:** Tesseract.js
 - **Hosting:** Vercel (Node.js serverless functions)
@@ -81,7 +81,7 @@ Browser (Next.js App Router + React + Tailwind)
 | Variable | Required | Description |
 |---|---|---|
 | `GEMINI_API_KEY` | Yes (for live AI mode) | Server-side Google Gemini API key. Never prefixed with `NEXT_PUBLIC_`. |
-| `GEMINI_MODEL` | No | Optional Gemini model override (defaults to `gemini-2.5-flash`). |
+| `GEMINI_MODEL` | No | Optional Gemini model override (defaults to `gemini-3.5-flash-lite`). |
 
 ## Deployment Instructions (Vercel)
 
