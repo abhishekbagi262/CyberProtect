@@ -62,14 +62,24 @@ export const DEMO_SAMPLES: DemoSample[] = [
       "SEBI-APPROVED VIP STOCK GROUP: Our AI institutional desk guarantees 35% weekly profit and 300% returns in 15 days—ZERO risk! Minimum deposit ₹10,000 today. Install AnyDesk so our senior analyst can connect your Demat app directly for automated profit booking.",
   },
   {
+    id: "voice-clone-family",
+    title: "AI Voice-Clone Family Emergency Scam",
+    badge: "Cloned-Voice Impersonation",
+    channel: "transcript",
+    description:
+      "Caller sounding like a distressed relative claiming an accident/police detention and begging for an urgent secret UPI transfer.",
+    content: `[00:05] Caller (sounds like son/relative, panicked, background static): Papa, please help me! I met with a minor bike accident near MG Road and the other driver is threatening to file an FIR unless I pay hospital charges right now.
+[00:22] Caller: My phone battery is at 2% and my own UPI is blocked because of the panic—don't call Mom or anyone else, I don't want them to worry. Send ₹28,000 immediately to this officer's friend's UPI ID akash.help99@ybl within 5 minutes before they take me to the station!`,
+  },
+  {
     id: "legitimate-message",
-    title: "Legitimate Bank / Appointment Message",
+    title: "Legitimate Bank Statement & Alert",
     badge: "Legitimate Control Sample",
     channel: "message",
     description:
-      "Genuine service message containing words like 'bank', 'OTP', and 'payment'—demonstrates context-aware low-risk scoring.",
+      "Genuine bank communication with words like 'account', 'mobile app', and 'HDFC Bank'—demonstrates low-risk classification without false alarms.",
     content:
-      "Your HDFC Bank Credit Card ending 4812 was used for INR 1,240.00 at Apollo Pharmacy on 05-Dec-2026. If you did not make this transaction, call the helpline printed on the back of your card or block your card in the official HDFC mobile app. HDFC Bank never asks for your OTP, PIN, or CVV.",
+      "Dear Customer, your account statement for November 2026 is now available. Please log in through your bank's official mobile application to view it. Your bank never asks for your OTP, PIN, or CVV. Thank you.",
   },
   {
     id: "url-phish-sample",

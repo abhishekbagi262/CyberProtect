@@ -191,6 +191,9 @@ export function CyberProtectApp() {
     setIsAnalyzing(true);
     setApiError(null);
 
+    const controller = new AbortController();
+    const clientTimeout = setTimeout(() => controller.abort(), 55_000);
+
     try {
       const endpoint = channel === "url" ? "/api/analyze-url" : "/api/analyze";
       const payload =
@@ -202,25 +205,40 @@ export function CyberProtectApp() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: Record<string, unknown> | null = null;
+      try {
+        data = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        data = null;
+      }
 
-      if (!res.ok) {
+      if (!res.ok || !data) {
+        const fallbackMsg =
+          res.status === 504
+            ? "The server took too long to respond (HTTP 504). Please retry or run Limited Local Mode."
+            : res.status >= 500
+              ? `The analysis server returned an unexpected response (HTTP ${res.status}). Please retry or use Limited Local Mode.`
+              : "Analysis service returned an invalid response.";
+
         setApiError({
           message:
-            typeof data?.error === "string"
-              ? data.error
-              : "Analysis service returned an error.",
-          code: typeof data?.code === "string" ? data.code : undefined,
-          canUseLocalFallback: Boolean(data?.can_use_local_fallback),
+            typeof data?.error === "string" ? data.error : fallbackMsg,
+          code: typeof data?.code === "string" ? data.code : `HTTP_${res.status}`,
+          canUseLocalFallback:
+            data && typeof data.can_use_local_fallback === "boolean"
+              ? data.can_use_local_fallback
+              : res.status >= 500 || res.status === 429,
           pendingChannel: channel,
           pendingContent: trimmed,
         });
         return;
       }
 
-      const result = data as AnalysisApiResponse;
+      const result = data as unknown as AnalysisApiResponse;
       setCurrentResult(result);
 
       if (saveHistoryEnabled) {
@@ -237,16 +255,20 @@ export function CyberProtectApp() {
           block: "start",
         });
       }, 100);
-    } catch {
+    } catch (err: unknown) {
+      const isAbort =
+        err instanceof Error && err.name === "AbortError";
       setApiError({
-        message:
-          "Could not reach the CyberProtect server. Please check your network connection or try Limited Local Mode.",
-        code: "NETWORK_ERROR",
+        message: isAbort
+          ? "The AI request timed out after 55 seconds. Please retry or run Limited Local Mode below."
+          : "Network request could not complete. Check your connection, retry AI analysis, or run Limited Local Mode below.",
+        code: isAbort ? "CLIENT_TIMEOUT" : "NETWORK_ERROR",
         canUseLocalFallback: true,
         pendingChannel: channel,
         pendingContent: trimmed,
       });
     } finally {
+      clearTimeout(clientTimeout);
       setIsAnalyzing(false);
     }
   };
@@ -305,7 +327,7 @@ export function CyberProtectApp() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowSampleDrawer((prev) => !prev)}
@@ -313,10 +335,54 @@ export function CyberProtectApp() {
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-[#0d1424] px-4 py-2.5 text-sm font-medium text-slate-100 hover:border-sky-500/50 hover:bg-slate-900 transition-colors"
                 >
                   <Sparkles className="h-4 w-4 text-sky-400" />
-                  <span>Try a sample</span>
+                  <span>{showSampleDrawer ? "Hide Samples" : `Try a sample (${DEMO_SAMPLES.length})`}</span>
                 </button>
               </div>
             </section>
+
+            {/* Quick Workflow Orientation + 1-Click Scenario Pills */}
+            <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-[#0b1120] px-4 py-3 text-xs text-slate-300">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  <strong className="text-sky-400">1.</strong> Paste message, URL, screenshot, or call transcript
+                </span>
+                <span className="hidden sm:inline text-slate-600">/</span>
+                <span>
+                  <strong className="text-sky-400">2.</strong> AI &amp; safe URL inspection
+                </span>
+                <span className="hidden sm:inline text-slate-600">/</span>
+                <span>
+                  <strong className="text-sky-400">3.</strong> Evidence &amp; immediate safety plan
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-slate-400 mr-1">Quick load:</span>
+                {DEMO_SAMPLES.filter((s) =>
+                  ["digital-arrest", "bank-kyc-otp", "voice-clone-family", "legitimate-message"].includes(
+                    s.id
+                  )
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => handleLoadSample(s)}
+                    className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                      s.id === "legitimate-message"
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                        : "border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-500/50"
+                    }`}
+                  >
+                    {s.id === "digital-arrest"
+                      ? "Digital Arrest"
+                      : s.id === "bank-kyc-otp"
+                        ? "Fake Bank KYC"
+                        : s.id === "voice-clone-family"
+                          ? "Voice-Clone Scam"
+                          : "Legitimate Alert"}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Sample Scenarios Drawer */}
             {showSampleDrawer && (
@@ -597,6 +663,20 @@ export function CyberProtectApp() {
                 </form>
               )}
 
+              {/* Live Analysis Progress Status */}
+              {isAnalyzing && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-3 rounded-xl border border-sky-500/35 bg-sky-500/10 px-4 py-3 text-xs text-sky-200"
+                >
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400" />
+                  <span>
+                    Inspecting URL structure and evaluating scam tactics, evidence quotes, and safety steps with Gemini AI...
+                  </span>
+                </div>
+              )}
+
               {/* Honest Error & Optional Limited Local Fallback */}
               {apiError && (
                 <div
@@ -615,10 +695,23 @@ export function CyberProtectApp() {
                     </div>
                   </div>
 
-                  {apiError.canUseLocalFallback &&
-                    apiError.pendingChannel &&
-                    apiError.pendingContent && (
-                      <div className="flex flex-wrap items-center gap-3 pl-8">
+                  {apiError.pendingChannel && apiError.pendingContent && (
+                    <div className="flex flex-wrap items-center gap-2.5 pl-8">
+                      <button
+                        type="button"
+                        disabled={isAnalyzing}
+                        onClick={() =>
+                          runAnalysis(
+                            apiError.pendingChannel!,
+                            apiError.pendingContent!,
+                            false
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+                      >
+                        <span>Retry Gemini AI</span>
+                      </button>
+                      {apiError.canUseLocalFallback && (
                         <button
                           type="button"
                           disabled={isAnalyzing}
@@ -633,11 +726,12 @@ export function CyberProtectApp() {
                         >
                           <span>Run Limited Local Check (Not AI)</span>
                         </button>
-                        <span className="text-[11px] text-slate-400">
-                          Uses local structural &amp; pattern checks only—clearly labelled as non-AI.
-                        </span>
-                      </div>
-                    )}
+                      )}
+                      <span className="text-[11px] text-slate-400">
+                        Local check uses pattern &amp; URL rules only—clearly labelled as non-AI.
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </section>

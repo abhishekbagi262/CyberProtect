@@ -12,6 +12,7 @@ import {
   Download,
   ExternalLink,
   Info,
+  Layers,
   PhoneCall,
   Printer,
   RotateCcw,
@@ -113,6 +114,15 @@ function formatPlainTextReport(result: AnalysisApiResponse): string {
     ...report.immediate_safety_plan.map(
       (s) => `${s.step_number}. ${s.title}: ${s.instruction}`
     ),
+    "",
+    "SCAM TACTIC BREAKDOWN",
+    "---------------------",
+    ...(report.scam_tactics.length > 0
+      ? report.scam_tactics.map(
+          (t, idx) =>
+            `${idx + 1}. ${t.tactic_name}\n   Evidence: "${t.supporting_evidence}"\n   How It Manipulates: ${t.how_it_manipulates}\n   Protective Action: ${t.protective_action}`
+        )
+      : ["No manipulative scam tactics detected in submitted content."]),
     "",
     "PLAIN-ENGLISH EXPLANATION",
     "-------------------------",
@@ -245,7 +255,7 @@ export function FraudReportView({
 
       {/* Action Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0d1424] px-4 py-3">
-        <div className="flex items-center gap-2 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           <span
             className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[11px] font-medium ${
               result.mode === "ai"
@@ -257,6 +267,16 @@ export function FraudReportView({
               ? `Gemini AI (${result.model_used ?? "gemini-3.5-flash-lite"})`
               : "Limited Local Mode (Not AI)"}
           </span>
+          {result.input_channel === "screenshot" && (
+            <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300">
+              Basis: Browser OCR Text
+            </span>
+          )}
+          {result.url_inspections && result.url_inspections.length > 0 && (
+            <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300">
+              + Local URL Parser
+            </span>
+          )}
           <span className="hidden sm:inline">
             Analyzed {new Date(result.analyzed_at).toLocaleTimeString()}
           </span>
@@ -432,10 +452,15 @@ export function FraudReportView({
 
         {/* Verified Reporting & Assistance Box */}
         <div className="rounded-xl border border-slate-800 bg-[#070d1a] p-4 sm:p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <PhoneCall className="h-4 w-4 text-sky-400" aria-hidden="true" />
-            <span className="print-text-dark">
-              Need Help or Already Shared Money / OTP? Use Verified Official Channels
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-white">
+            <div className="flex items-center gap-2">
+              <PhoneCall className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              <span className="print-text-dark">
+                Need Help or Already Shared Money / OTP? Use Verified Official Channels
+              </span>
+            </div>
+            <span className="text-[11px] font-normal text-slate-400">
+              CyberProtect is an independent tool, not a government authority.
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -470,6 +495,67 @@ export function FraudReportView({
             ))}
           </div>
         </div>
+      </section>
+
+      {/* DIFFERENTIATOR: SCAM TACTIC BREAKDOWN */}
+      <section
+        aria-label="Scam tactic breakdown"
+        className="print-card rounded-2xl border border-slate-800 bg-[#0d1424] p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex items-start gap-3 border-b border-slate-800 pb-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-400">
+            <Layers className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 className="print-text-dark text-base sm:text-lg font-semibold text-white">
+              Scam Tactic Breakdown
+            </h3>
+            <p className="print-muted mt-0.5 text-xs text-slate-400">
+              How psychological and technical pressure techniques work—grounded in your submitted text.
+            </p>
+          </div>
+        </div>
+
+        {report.scam_tactics && report.scam_tactics.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {report.scam_tactics.map((tactic, idx) => (
+              <div
+                key={`${tactic.tactic_name}-${idx}`}
+                className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#090f1d] p-4 space-y-3"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="print-text-dark text-sm font-semibold text-white">
+                      {tactic.tactic_name}
+                    </h4>
+                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                      Tactic #{idx + 1}
+                    </span>
+                  </div>
+
+                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 font-mono text-xs text-amber-200 break-words">
+                    <span className="text-slate-400">Evidence: </span>
+                    &ldquo;{tactic.supporting_evidence}&rdquo;
+                  </div>
+
+                  <p className="print-muted text-xs leading-relaxed text-slate-300">
+                    <strong className="text-slate-100">How it manipulates: </strong>
+                    {tactic.how_it_manipulates}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-200">
+                  <strong className="text-emerald-300">Protective action: </strong>
+                  {tactic.protective_action}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs leading-relaxed text-emerald-200">
+            No coercive or deceptive scam tactics were identified in the submitted text. Even when no tactics are detected, never assume a message is guaranteed safe—verify unexpected requests independently.
+          </div>
+        )}
       </section>
 
       {/* D & E: Plain-English Explanation + Prioritized Recommended Actions */}

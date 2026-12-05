@@ -36,9 +36,10 @@ SECURITY RULES:
 
 ASSESSMENT RULES:
 - Context matters: words like "bank", "OTP", "urgent", or "payment" alone are NOT a scam. Legitimate alerts (e.g., transaction alerts warning never to share OTP/PIN/CVV, with no phishing link or demand for money/credentials) must score LOW (0-20) and "No significant threat detected".
-- Detect: Police/CBI/ED/Customs/RBI/Bank/Courier/Employer/Family impersonation; digital arrest coercion (video confinement, warrants, secrecy, escrow/bail transfers); fake KYC/SIM blocks; OTP/PIN/CVV theft; UPI collect/advance fees; WFH/Telegram prepaid task scams; guaranteed-return investment scams; remote-access apps (AnyDesk, TeamViewer, RustDesk); parcel lures & phishing links.
+- Detect: Police/CBI/ED/Customs/RBI/Bank/Courier/Employer/Family impersonation; AI voice-cloning or emergency family/executive impersonation ("cloned voice", sudden accident/arrest/hospital transfer demands to an unfamiliar UPI/account with secrecy); digital arrest coercion (video confinement, warrants, secrecy, escrow/bail transfers); fake KYC/SIM blocks; OTP/PIN/CVV theft; UPI collect/advance fees; WFH/Telegram prepaid task scams; guaranteed-return investment scams; remote-access apps (AnyDesk, TeamViewer, RustDesk); parcel lures & phishing links.
 - Distinguish confirmed_evidence, suspicious_indicators, unverified_claims, and missing_information.
-- Every "evidence_quotes" item and "detected_indicators[].evidence" MUST be an exact verbatim substring from the submission.
+- Populate "scam_tactics" with specific psychological or technical manipulation techniques detected (e.g., Authority Impersonation, Fear & Intimidation, Artificial Urgency, Secrecy & Isolation, Financial Manipulation, Credential / OTP Harvesting, Suspicious Links & Impersonated Domains, Voice-Clone / Emergency Impersonation), each with exact supporting_evidence, how_it_manipulates, and protective_action. Leave empty array if no scam tactics exist (e.g., legitimate notification).
+- Every "evidence_quotes" item, "detected_indicators[].evidence", and "scam_tactics[].supporting_evidence" MUST be an exact verbatim substring from the submission.
 - "risk_score" (0-100) reflects detected risk indicators, not mathematical certainty. Note uncertainty honestly when evidence is sparse.
 - Write "summary", "explanation", "recommended_actions", and "immediate_safety_plan" in calm, simple English tailored to detected threats. Only cite verified Indian resources if relevant: 1930, https://www.cybercrime.gov.in, 112, or the official helpline on the user's bank card.`;
 
@@ -108,6 +109,24 @@ const RESPONSE_SCHEMA = {
         ],
       },
     },
+    scam_tactics: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          tactic_name: { type: Type.STRING },
+          supporting_evidence: { type: Type.STRING },
+          how_it_manipulates: { type: Type.STRING },
+          protective_action: { type: Type.STRING },
+        },
+        required: [
+          "tactic_name",
+          "supporting_evidence",
+          "how_it_manipulates",
+          "protective_action",
+        ],
+      },
+    },
     evidence_quotes: {
       type: Type.ARRAY,
       items: { type: Type.STRING },
@@ -169,6 +188,7 @@ const RESPONSE_SCHEMA = {
     "threat_categories",
     "summary",
     "detected_indicators",
+    "scam_tactics",
     "evidence_quotes",
     "explanation",
     "recommended_actions",
@@ -221,6 +241,21 @@ function groundEvidenceAgainstSubmission(
     };
   });
 
+  const groundedTactics = report.scam_tactics.map((tactic) => {
+    const exact = findVerbatimSubstring(submittedText, tactic.supporting_evidence);
+    if (exact) {
+      if (!groundedQuotes.includes(exact)) {
+        groundedQuotes.push(exact);
+      }
+      return { ...tactic, supporting_evidence: exact };
+    }
+    return {
+      ...tactic,
+      supporting_evidence:
+        "Pattern inferred from overall submission context (no exact single-phrase match)",
+    };
+  });
+
   // Ensure risk_level matches risk_score bounds consistently
   const score = report.risk_score;
   const normalizedLevel =
@@ -236,6 +271,7 @@ function groundEvidenceAgainstSubmission(
     ...report,
     risk_level: normalizedLevel,
     detected_indicators: groundedIndicators,
+    scam_tactics: groundedTactics,
     evidence_quotes: groundedQuotes,
   };
 }

@@ -61,6 +61,11 @@ export function HowItProtectsSection({
       detail:
         "Offers paying thousands daily for liking videos or promising 300% guaranteed IPO profits, demanding 'security deposits' or registration fees upfront.",
     },
+    {
+      title: "AI Cloned-Voice & Family Emergency Scams",
+      detail:
+        "Callers using synthetic or panicked voices claim a relative is in an accident or police custody, urging immediate secret UPI transfers to a stranger's account.",
+    },
   ];
 
   return (
@@ -175,6 +180,9 @@ export function AboutAndSafetySection() {
               Advisory Scope &amp; Limitations
             </h3>
             <ul className="space-y-2 text-xs leading-relaxed text-slate-300 list-disc pl-4">
+              <li>
+                CyberProtect is an independent advisory assistance tool—it is not a government portal, bank, or law-enforcement authority.
+              </li>
               <li>
                 Automated risk scores (0–100) measure detected scam patterns—not a mathematical guarantee of safety or proof of fraud.
               </li>

@@ -68,6 +68,15 @@ export const ImmediateSafetyStepSchema = z.object({
 
 export type ImmediateSafetyStep = z.infer<typeof ImmediateSafetyStepSchema>;
 
+export const ScamTacticSchema = z.object({
+  tactic_name: z.string().min(1).max(160),
+  supporting_evidence: z.string().min(1).max(600),
+  how_it_manipulates: z.string().min(1).max(1000),
+  protective_action: z.string().min(1).max(600),
+});
+
+export type ScamTactic = z.infer<typeof ScamTacticSchema>;
+
 export const EvidenceBreakdownSchema = z.object({
   confirmed_evidence: z.array(z.string().max(500)).max(20),
   suspicious_indicators: z.array(z.string().max(500)).max(20),
@@ -82,6 +91,7 @@ export const FraudAnalysisReportSchema = z.object({
   threat_categories: z.array(ThreatCategorySchema).min(1).max(10),
   summary: z.string().min(1).max(1000),
   detected_indicators: z.array(DetectedIndicatorSchema).max(25),
+  scam_tactics: z.array(ScamTacticSchema).max(12),
   evidence_quotes: z.array(z.string().max(600)).max(25),
   explanation: z.string().min(1).max(3000),
   recommended_actions: z.array(RecommendedActionSchema).min(1).max(15),
@@ -149,4 +159,4 @@ export interface AnalysisApiResponse {
 }
 
 export const ADVISORY_DISCLAIMER =
-  "Advisory Notice: CyberProtect provides an automated risk assessment based on the text or URL you submitted. A risk score is an estimate of detected fraud patterns—not a guarantee that a message is safe or a legal finding of fraud. Never share OTPs, PINs, passwords, or remote screen access based on unsolicited contact.";
+  "Advisory Notice: CyberProtect is an independent fraud-assistance tool—not a government agency, bank, or law-enforcement authority. Risk scores estimate detected patterns in your submission and do not guarantee safety or constitute legal proof of fraud. Never share OTPs, PINs, passwords, or remote screen access based on unsolicited contact.";

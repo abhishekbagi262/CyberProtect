@@ -6,6 +6,7 @@ import {
   InputChannel,
   RecommendedAction,
   RiskLevel,
+  ScamTactic,
   ThreatCategory,
   UrlInspectionResult,
 } from "./schemas";
@@ -13,6 +14,8 @@ import {
 interface PatternRule {
   id: string;
   name: string;
+  tacticName: string;
+  protectiveAction: string;
   category: ThreatCategory;
   severity: "low" | "moderate" | "high" | "critical";
   weight: number;
@@ -25,6 +28,9 @@ const RULES: PatternRule[] = [
   {
     id: "digital_arrest",
     name: "Digital arrest / law enforcement coercion",
+    tacticName: "Authority Impersonation & Fear Intimidation",
+    protectiveAction:
+      "Hang up immediately. Real police, CBI, and courts never conduct arrests or collect bail over video or phone calls.",
     category: "Digital arrest",
     severity: "critical",
     weight: 45,
@@ -35,12 +41,30 @@ const RULES: PatternRule[] = [
       "Victims are kept isolated on video calls under fear and pressured into transferring life savings to 'escrow' or 'verification' accounts.",
   },
   {
+    id: "voice_clone_emergency",
+    name: "Emergency relative / voice-clone transfer plea",
+    tacticName: "Cloned-Voice / Family Emergency Impersonation",
+    protectiveAction:
+      "Hang up and call your family member directly on their real saved phone number before sending any money.",
+    category: "Impersonation",
+    severity: "high",
+    weight: 34,
+    regex: /\b(sounds like|bike accident|met with.*accident|hospital charges|upi is blocked|friend'?s upi|police station|battery is at \d+%)\b/i,
+    explanation:
+      "Simulates an urgent family crisis or cloned voice while directing funds to an unfamiliar third-party UPI ID.",
+    exploitationRisk:
+      "Emotional panic stops victims from calling their relative's real number to verify whether an emergency actually happened.",
+  },
+  {
     id: "secrecy_isolation",
     name: "Secrecy and isolation demand",
+    tacticName: "Secrecy & Isolation",
+    protectiveAction:
+      "Break the isolation immediately—talk to a family member, friend, or your bank before taking any action.",
     category: "Social engineering",
     severity: "high",
     weight: 22,
-    regex: /\b(do not tell|do not inform|don'?t inform|do not disconnect|don'?t hang up|keep.*secret|anyone else|family member)\b/i,
+    regex: /\b(do not tell|do not inform|don'?t inform|do not disconnect|don'?t hang up|don'?t call|keep.*secret|anyone else|family member|contact anyone)\b/i,
     explanation:
       "Demands that you stay on the line and avoid speaking to family or trusted advisors, which is a hallmark of high-pressure coercion.",
     exploitationRisk:
@@ -49,6 +73,9 @@ const RULES: PatternRule[] = [
   {
     id: "credential_harvest",
     name: "Request to enter or share OTP, PIN, or CVV",
+    tacticName: "Credential / OTP Harvesting",
+    protectiveAction:
+      "Never share or enter any OTP, PIN, CVV, or password—even if the caller claims it is needed to cancel or unblock a charge.",
     category: "OTP theft",
     severity: "critical",
     weight: 40,
@@ -61,6 +88,9 @@ const RULES: PatternRule[] = [
   {
     id: "remote_screen_app",
     name: "Remote screen-sharing / app installation request",
+    tacticName: "Remote Access & Device Takeover",
+    protectiveAction:
+      "Refuse to install AnyDesk, TeamViewer, RustDesk, or unknown APK files requested by any caller.",
     category: "Social engineering",
     severity: "critical",
     weight: 38,
@@ -73,6 +103,9 @@ const RULES: PatternRule[] = [
   {
     id: "kyc_suspension",
     name: "Urgent KYC / account block threat",
+    tacticName: "Artificial Urgency & Account Suspension Scare",
+    protectiveAction:
+      "Ignore the link and check your account status directly inside your bank's official app or branch.",
     category: "Impersonation",
     severity: "high",
     weight: 26,
@@ -85,10 +118,13 @@ const RULES: PatternRule[] = [
   {
     id: "advance_payment_transfer",
     name: "Payment / deposit / UPI transfer demand",
+    tacticName: "Financial Manipulation & Upfront Transfer Demand",
+    protectiveAction:
+      "Do not transfer money, pay verification bail, or approve any UPI request to prove innocence or unlock funds.",
     category: "Financial fraud",
     severity: "high",
     weight: 28,
-    regex: /\b(transfer|pay|deposit|send)\b[^.!?\n]{0,50}(₹|rs\.?|inr|upi|escrow|bail|security deposit|registration fee|re-?dispatch charge)/i,
+    regex: /\b(transfer|pay|deposit|send)\b[^.!?\n]{0,50}(₹|rs\.?|inr|upi|escrow|bail|security deposit|registration fee|re-?dispatch charge|verification account)/i,
     explanation:
       "Requests an upfront transfer, bail/escrow payment, or fee via UPI or bank transfer.",
     exploitationRisk:
@@ -97,6 +133,9 @@ const RULES: PatternRule[] = [
   {
     id: "job_scam",
     name: "Unrealistic part-time / work-from-home offer",
+    tacticName: "Advance-Fee Recruitment Lure",
+    protectiveAction:
+      "Never pay registration or prepaid-task deposits for a job. Verify openings on the company's official careers page.",
     category: "Job scam",
     severity: "high",
     weight: 25,
@@ -109,6 +148,9 @@ const RULES: PatternRule[] = [
   {
     id: "investment_guarantee",
     name: "Guaranteed high-return investment promise",
+    tacticName: "Guaranteed-Return Financial Lure",
+    protectiveAction:
+      "Never invest through WhatsApp/Telegram 'VIP groups' promising guaranteed profits; verify SEBI registration first.",
     category: "Investment scam",
     severity: "high",
     weight: 28,
@@ -121,6 +163,9 @@ const RULES: PatternRule[] = [
   {
     id: "courier_lure",
     name: "Parcel / courier delivery issue lure",
+    tacticName: "Courier & Customs Pretext",
+    protectiveAction:
+      "Track parcels only on the courier's official website typed manually—never via SMS payment links.",
     category: "Courier scam",
     severity: "moderate",
     weight: 20,
@@ -153,6 +198,7 @@ export function buildLocalFallbackAnalysis(params: {
   const { id, channel, content, urlInspections, errorReason } = params;
 
   const indicators: DetectedIndicator[] = [];
+  const tactics: ScamTactic[] = [];
   const quotes: string[] = [];
   const categories = new Set<ThreatCategory>();
   let score = 0;
@@ -171,6 +217,12 @@ export function buildLocalFallbackAnalysis(params: {
         exploitation_risk: rule.exploitationRisk,
         severity: rule.severity,
         classification: "suspicious_indicator",
+      });
+      tactics.push({
+        tactic_name: rule.tacticName,
+        supporting_evidence: exactQuote,
+        how_it_manipulates: `${rule.explanation} ${rule.exploitationRisk}`,
+        protective_action: rule.protectiveAction,
       });
     }
   }
@@ -194,6 +246,15 @@ export function buildLocalFallbackAnalysis(params: {
           "Lookalike or obfuscated links can lead to credential-harvesting pages mimicking trusted services.",
         severity: urlResult.heuristic_score_hint >= 35 ? "high" : "moderate",
         classification: "suspicious_indicator",
+      });
+      tactics.push({
+        tactic_name: "Suspicious Links & Impersonated Domains",
+        supporting_evidence: urlResult.raw_input,
+        how_it_manipulates:
+          urlResult.suspicious_patterns.join("; ") ||
+          "Lookalike URLs mimic trusted brands to steal logins or OTPs.",
+        protective_action:
+          "Do not open the link. Navigate to the organization only by typing its official domain or using its verified mobile app.",
       });
     }
   }
@@ -302,6 +363,7 @@ export function buildLocalFallbackAnalysis(params: {
         ? `Limited local pattern check flagged ${indicators.length} suspicious indicator(s) (${riskLevel} risk). Full AI contextual analysis was unavailable.`
         : "Limited local pattern check did not find common high-risk scam patterns in the submitted text, though full AI contextual analysis was unavailable.",
     detected_indicators: indicators,
+    scam_tactics: tactics,
     evidence_quotes: Array.from(new Set(quotes)),
     explanation:
       indicators.length > 0

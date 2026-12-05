@@ -39,6 +39,7 @@ export function ScreenshotScanner({
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrError, setOcrError] = useState<string | null>(null);
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -138,7 +139,25 @@ export function ScreenshotScanner({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-dashed border-slate-700 bg-[#090f1d] p-5 sm:p-6">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!ocrRunning && !isAnalyzing) setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          if (!ocrRunning && !isAnalyzing) {
+            handleFileSelected(e.dataTransfer.files?.[0]);
+          }
+        }}
+        className={`rounded-xl border border-dashed p-5 sm:p-6 transition-colors ${
+          isDragging
+            ? "border-sky-400 bg-sky-500/10"
+            : "border-slate-700 bg-[#090f1d]"
+        }`}
+      >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-400">
@@ -146,10 +165,10 @@ export function ScreenshotScanner({
             </div>
             <div>
               <h3 className="text-sm font-semibold text-white">
-                Upload a Screenshot (Processed Locally in Browser)
+                Upload or Drop a Screenshot (Processed Locally in Browser)
               </h3>
               <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                Supports PNG, JPG, and WebP up to 5 MB. Text is extracted on your device first—your image file is never stored on our servers.
+                Drag and drop or select a PNG, JPG, or WebP screenshot (up to 5 MB). OCR extracts text on your device—image files are never uploaded or stored on our servers.
               </p>
             </div>
           </div>
