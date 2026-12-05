@@ -8,6 +8,8 @@ import { inspectUrlSafely } from "@/lib/url-analyzer";
 
 const MAX_BODY_BYTES = 8_000;
 
+export const maxDuration = 60;
+
 const UrlRequestSchema = z.object({
   url: z
     .string()

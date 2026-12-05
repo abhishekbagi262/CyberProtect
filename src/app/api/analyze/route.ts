@@ -12,6 +12,8 @@ import { extractUrlsFromText, inspectUrlSafely } from "@/lib/url-analyzer";
 
 const MAX_BODY_BYTES = 24_000;
 
+export const maxDuration = 60;
+
 const ExtendedAnalyzeRequestSchema = AnalyzeRequestSchema.extend({
   useLocalFallback: z.boolean().optional(),
 });
