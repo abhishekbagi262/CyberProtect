@@ -329,7 +329,7 @@ ${params.content}
         }, GEMINI_TIMEOUT_MS);
       });
 
-      const isGemini3 = modelName.startsWith("gemini-3");
+      const needsMinimalThinking = modelName === "gemini-3.8-flash";
       const response = await Promise.race([
         ai.models.generateContent({
           model: modelName,
@@ -340,7 +340,7 @@ ${params.content}
             responseMimeType: "application/json",
             responseSchema: RESPONSE_SCHEMA,
             httpOptions: { timeout: PER_ATTEMPT_HTTP_TIMEOUT_MS },
-            ...(isGemini3
+            ...(needsMinimalThinking
               ? {
                   thinkingConfig: {
                     thinkingLevel: ThinkingLevel.MINIMAL,
@@ -423,12 +423,16 @@ ${params.content}
       }
 
       // If model was not found, unsupported, or timed out, try next candidate model
+      const errName = err instanceof Error ? err.name.toLowerCase() : "";
       lastModelError = safeMsg;
       if (
+        errName.includes("abort") ||
+        errName.includes("timeout") ||
         lower.includes("404") ||
         lower.includes("not found") ||
         lower.includes("not supported") ||
         lower.includes("timeout") ||
+        lower.includes("timed out") ||
         lower.includes("abort")
       ) {
         continue;
