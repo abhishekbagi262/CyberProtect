@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import {
   FraudAnalysisReport,
   FraudAnalysisReportSchema,
@@ -25,7 +25,8 @@ export class GeminiServiceError extends Error {
   }
 }
 
-const GEMINI_TIMEOUT_MS = 25_000;
+const GEMINI_TIMEOUT_MS = 45_000;
+const PER_ATTEMPT_HTTP_TIMEOUT_MS = 22_000;
 
 const SYSTEM_INSTRUCTION = `You are CyberProtect, a senior cybersecurity and financial-fraud triage analyst protecting everyday smartphone users (elderly parents, students, job seekers, and first-time smartphone users) at the APPROACH stage of a scam.
 
@@ -272,7 +273,7 @@ export async function analyzeWithGemini(params: {
   const configuredModel = process.env.GEMINI_MODEL?.trim();
   const modelCandidates = configuredModel
     ? [configuredModel]
-    : ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"];
+    : ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
   const ai = new GoogleGenAI({ apiKey });
 
   const channelLabelMap: Record<InputChannel, string> = {
@@ -321,13 +322,14 @@ ${params.content}
           reject(
             new GeminiServiceError(
               "TIMEOUT",
-              "The Gemini AI service took too long to respond (25s timeout).",
+              "The Gemini AI service took too long to respond (45s timeout).",
               504
             )
           );
         }, GEMINI_TIMEOUT_MS);
       });
 
+      const isGemini3 = modelName.startsWith("gemini-3");
       const response = await Promise.race([
         ai.models.generateContent({
           model: modelName,
@@ -337,6 +339,14 @@ ${params.content}
             temperature: 0.15,
             responseMimeType: "application/json",
             responseSchema: RESPONSE_SCHEMA,
+            httpOptions: { timeout: PER_ATTEMPT_HTTP_TIMEOUT_MS },
+            ...(isGemini3
+              ? {
+                  thinkingConfig: {
+                    thinkingLevel: ThinkingLevel.MINIMAL,
+                  },
+                }
+              : {}),
           },
         }),
         timeoutPromise,
@@ -412,12 +422,14 @@ ${params.content}
         );
       }
 
-      // If model was not found / unsupported, try next candidate model
+      // If model was not found, unsupported, or timed out, try next candidate model
       lastModelError = safeMsg;
       if (
         lower.includes("404") ||
         lower.includes("not found") ||
-        lower.includes("not supported")
+        lower.includes("not supported") ||
+        lower.includes("timeout") ||
+        lower.includes("abort")
       ) {
         continue;
       }
